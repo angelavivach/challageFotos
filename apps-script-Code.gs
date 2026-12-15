@@ -97,7 +97,7 @@ function entrar(d) {
 // ---- Fotos, votos y comentarios ----
 function subir(d) {
   const datos = leerDatos();
-  const usuario = usuarioDeToken(datos, d.token);
+  const usuario = usuarioDeToken(datos, d.sesion);
   if (!usuario) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
   const cuenta = datos.usuarios[usuario];
   if (cuenta.fotos[d.dia]) return responder({ ok: false, error: "Ya has enviado la foto de hoy" });
@@ -119,7 +119,7 @@ function subir(d) {
 
 function votar(d) {
   const datos = leerDatos();
-  const usuario = usuarioDeToken(datos, d.token);
+  const usuario = usuarioDeToken(datos, d.sesion);
   if (!usuario) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
   datos.votos[d.id] = datos.votos[d.id] || {};
   datos.votos[d.id][usuario] = Math.min(5, Math.max(1, Number(d.nota)));
@@ -129,7 +129,7 @@ function votar(d) {
 
 function comentar(d) {
   const datos = leerDatos();
-  const usuario = usuarioDeToken(datos, d.token);
+  const usuario = usuarioDeToken(datos, d.sesion);
   if (!usuario) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
   datos.comentarios[d.id] = datos.comentarios[d.id] || [];
   datos.comentarios[d.id].push({

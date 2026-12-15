@@ -138,7 +138,7 @@ async function manejarPost(req, res, url) {
       return enviarJson(res, 400, { ok: false, error: "La foto no es válida" });
     }
     const r = await llamarScript("subir", {
-      token: datos.token, dia: r0.dia, propuesta: r0.propuesta, foto: foto,
+      sesion: datos.token, dia: r0.dia, propuesta: r0.propuesta, foto: foto,
     });
     return enviarJson(res, r.ok ? 200 : 400, r);
   }
@@ -149,7 +149,7 @@ async function manejarPost(req, res, url) {
     if (!id || !(nota >= 1 && nota <= 5)) {
       return enviarJson(res, 400, { ok: false, error: "Voto no válido" });
     }
-    const r = await llamarScript("votar", { token: datos.token, id, nota });
+    const r = await llamarScript("votar", { sesion: datos.token, id, nota });
     return enviarJson(res, r.ok ? 200 : 400, r);
   }
 
@@ -159,7 +159,7 @@ async function manejarPost(req, res, url) {
     if (!id || !texto) {
       return enviarJson(res, 400, { ok: false, error: "Escribe un comentario" });
     }
-    const r = await llamarScript("comentar", { token: datos.token, id, texto });
+    const r = await llamarScript("comentar", { sesion: datos.token, id, texto });
     return enviarJson(res, r.ok ? 200 : 400, r);
   }
 
