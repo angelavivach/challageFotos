@@ -1,0 +1,13 @@
+{
+  "name": "reto-fotos-30-dias",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reto de 30 días: una foto al día con propuesta aleatoria, votos y ranking",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

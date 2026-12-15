@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reto de fotos: 30 días</title>
+<style>
+  :root { --fondo:#1c1712; --tarjeta:#2a2119; --acento:#e0893f; --texto:#f3e9d7; --suave:#a89882; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font-family: -apple-system, system-ui, sans-serif; padding:16px; }
+  main { max-width:480px; margin:0 auto; }
+  h1 { font-size:22px; margin:6px 0 4px; }
+  h2 { font-size:17px; margin:24px 0 10px; color:var(--acento); }
+  .suave { color:var(--suave); font-size:14px; }
+  .tarjeta { background:var(--tarjeta); border-radius:14px; padding:16px; margin-top:14px; }
+  .propuesta { font-size:20px; margin:8px 0 4px; }
+  button { font:inherit; background:var(--acento); color:#1c1712; border:0; border-radius:10px; padding:12px 16px; width:100%; font-weight:600; margin-top:10px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.sec { background:transparent; color:var(--acento); border:1px solid var(--acento); }
+  input[type=file] { width:100%; margin-top:10px; color:var(--suave); }
+  img.vista { width:100%; border-radius:10px; margin-top:10px; }
+  .msg { min-height:20px; margin-top:8px; font-size:14px; }
+  .bad { color:#ff8a7a; } .ok { color:#9fd98a; }
+  .foto { background:var(--tarjeta); border-radius:14px; overflow:hidden; margin-top:14px; }
+  .foto img { width:100%; display:block; }
+  .foto .info { padding:10px 12px; }
+  .estrellas button { width:auto; display:inline-block; background:none; color:#5a4b3a; padding:2px 6px; margin:0; font-size:22px; }
+  .estrellas button.on { color:var(--acento); }
+  .barra { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--suave); }
+  .progreso { height:8px; background:#3a2f25; border-radius:6px; overflow:hidden; margin-top:10px; }
+  .progreso div { height:100%; background:var(--acento); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reto de fotos: 30 días</h1>
+  <p class="suave" id="cabecera"></p>
+  <div class="progreso"><div id="barra" style="width:0%"></div></div>
+
+  <section class="tarjeta" id="reto">
+    <p class="suave" id="diaTexto"></p>
+    <p class="propuesta" id="propuesta"></p>
+    <div id="zonaFoto"></div>
+    <div class="msg" id="msgReto"></div>
+  </section>
+
+  <h2>Ranking</h2>
+  <p class="suave">Puntúa las fotos de los demás con estrellas. El ranking ordena por la media.</p>
+  <button class="sec" id="actualizar">Actualizar ranking</button>
+  <div class="msg" id="msgRanking"></div>
+  <div id="ranking"></div>
+</main>
+
+<script>
+const PROPUESTAS = [
+  "Algo rojo", "Una sombra larga", "Tu desayuno", "Una puerta entreabierta", "Algo que te haga sonreír",
+  "Una ventana", "Algo redondo", "Un color que te guste", "Tus zapatos", "Algo que huela bien",
+  "Un árbol o una planta", "Algo antiguo", "Algo que se pueda leer", "Un reflejo", "El cielo desde abajo",
+  "Algo que empiece por la letra M", "Una escalera", "Tu mano sujetando algo", "Algo pequeño en un sitio grande",
+  "Un objeto azul", "Una sombra tuya", "Algo que estés comiendo o bebiendo", "Un animal o su huella",
+  "Algo tirado en el suelo", "Algo que flote", "Un caminito", "Algo que haga ruido", "Un banco o un asiento",
+  "La vista desde tu ventana", "Algo que te guste de tu casa", "Algo con textura", "Un par de cosas iguales",
+  "Algo dorado", "Algo que brille", "Un espejo", "Algo que hayas hecho con las manos", "Una nube"
+];
+const CLAVE = "reto30_fotos_v1";
+const DIAS = 30;
+const MS_DIA = 24 * 60 * 60 * 1000;
+
+let estado = JSON.parse(localStorage.getItem(CLAVE) || "{}");
+estado.inicio = estado.inicio || Date.now();
+estado.propuestas = estado.propuestas || {};
+estado.enviados = estado.enviados || {};
+estado.votados = estado.votados || {};
+guardar();
+
+function guardar() { localStorage.setItem(CLAVE, JSON.stringify(estado)); }
+function esc(t) { return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function diaActual() {
+  const inicio = new Date(estado.inicio); inicio.setHours(0,0,0,0);
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  return Math.floor((hoy - inicio) / MS_DIA) + 1;
+}
+
+function propuestaDelDia(dia) {
+  if (!estado.propuestas[dia]) {
+    const usadas = Object.values(estado.propuestas);
+    const libres = PROPUESTAS.filter(p => !usadas.includes(p));
+    const lista = libres.length ? libres : PROPUESTAS;
+    estado.propuestas[dia] = lista[Math.floor(Math.random() * lista.length)];
+    guardar();
+  }
+  return estado.propuestas[dia];
+}
+
+function pintarCabecera(dia) {
+  const hechas = Object.keys(estado.enviados).length;
+  document.getElementById("cabecera").textContent = "Fotos enviadas: " + hechas + " de " + DIAS;
+  document.getElementById("barra").style.width = Math.min(100, (hechas / DIAS) * 100) + "%";
+}
+
+function pintarReto() {
+  const dia = diaActual();
+  pintarCabecera(dia);
+  const cont = document.getElementById("zonaFoto");
+  const diaTexto = document.getElementById("diaTexto");
+  if (dia > DIAS) {
+    diaTexto.textContent = "Reto terminado";
+    document.getElementById("propuesta").textContent = "¡Has completado los 30 días!";
+    cont.innerHTML = "";
+    return;
+  }
+  diaTexto.textContent = "Día " + dia + " de " + DIAS;
+  document.getElementById("propuesta").textContent = propuestaDelDia(dia);
+  if (estado.enviados[dia]) {
+    cont.innerHTML = '<p class="ok">Foto de hoy enviada. Vuelve mañana para la siguiente propuesta.</p>';
+    return;
+  }
+  cont.innerHTML =
+    '<input type="file" id="archivo" accept="image/*" capture="environment">' +
+    '<img id="vista" class="vista" alt="" style="display:none">' +
+    '<button id="enviar" disabled>Enviar foto</button>';
+  let fotoLista = null;
+  document.getElementById("archivo").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    fotoLista = await comprimir(f);
+    const v = document.getElementById("vista");
+    v.src = fotoLista; v.style.display = "block";
+    document.getElementById("enviar").disabled = false;
+  });
+  document.getElementById("enviar").onclick = async () => {
+    const boton = document.getElementById("enviar");
+    boton.disabled = true;
+    mensaje("Enviando la foto… (la primera vez puede tardar)", "");
+    try {
+      const r = await fetch("/api/foto", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dia: dia, propuesta: estado.propuestas[dia], foto: fotoLista })
+      });
+      const datos = await r.json();
+      if (!datos.ok) throw new Error(datos.error || "Error");
+      estado.enviados[dia] = true; guardar();
+      pintarReto();
+      mensaje("Foto enviada.", "ok");
+    } catch (err) {
+      boton.disabled = false;
+      mensaje("No se pudo enviar: " + err.message, "bad");
+    }
+  };
+}
+
+function mensaje(texto, clase) {
+  const m = document.getElementById("msgReto");
+  m.textContent = texto; m.className = "msg " + clase;
+}
+
+function comprimir(archivo) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 1024;
+      const escala = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(archivo);
+  });
+}
+
+async function cargarRanking() {
+  const msg = document.getElementById("msgRanking");
+  const cont = document.getElementById("ranking");
+  msg.textContent = "Cargando…"; msg.className = "msg";
+  try {
+    const r = await fetch("/api/ranking");
+    const datos = await r.json();
+    if (!datos.ok) throw new Error(datos.error || "Error");
+    msg.textContent = datos.fotos.length ? "" : "Todavía no hay fotos.";
+    cont.innerHTML = datos.fotos.map((f, i) => tarjetaFoto(f, i + 1)).join("");
+    cont.querySelectorAll("[data-voto]").forEach(b => b.onclick = () => votar(b.dataset.id, Number(b.dataset.voto)));
+  } catch (err) {
+    msg.textContent = "No se pudo cargar el ranking: " + err.message; msg.className = "msg bad";
+  }
+}
+
+function tarjetaFoto(f, puesto) {
+  const url = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(f.id) + "&sz=w800";
+  const miVoto = estado.votados[f.id] || 0;
+  let estrellas = "";
+  for (let n = 1; n <= 5; n++) {
+    estrellas += '<button data-id="' + esc(f.id) + '" data-voto="' + n + '" class="' + (n <= miVoto ? "on" : "") + '"' + (miVoto ? " disabled" : "") + ">★</button>";
+  }
+  return '<div class="foto"><img src="' + esc(url) + '" alt="Foto de ' + esc(f.propuesta) + '">' +
+    '<div class="info"><div class="barra"><span>#' + puesto + " · Día " + esc(f.dia) + " · " + esc(f.propuesta) + "</span>" +
+    "<span>" + (f.votos ? f.media.toFixed(2) + " (" + f.votos + ")" : "Sin votos") + "</span></div>" +
+    '<div class="estrellas">' + estrellas + "</div></div></div>";
+}
+
+async function votar(id, nota) {
+  try {
+    const r = await fetch("/api/voto", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id, nota: nota })
+    });
+    const datos = await r.json();
+    if (!datos.ok) throw new Error(datos.error || "Error");
+    estado.votados[id] = nota; guardar();
+    cargarRanking();
+  } catch (err) {
+    document.getElementById("msgRanking").textContent = "No se pudo votar: " + err.message;
+    document.getElementById("msgRanking").className = "msg bad";
+  }
+}
+
+document.getElementById("actualizar").onclick = cargarRanking;
+pintarReto();
+cargarRanking();
+</script>
+</body>
+</html>
