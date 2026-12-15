@@ -14,9 +14,11 @@
   .suave { color:var(--suave); font-size:14px; }
   .tarjeta { background:var(--tarjeta); border-radius:14px; padding:16px; margin-top:14px; }
   .propuesta { font-size:20px; margin:8px 0 4px; }
+  input[type=text], input[type=password], textarea { width:100%; font:inherit; background:#1c1712; color:var(--texto); border:1px solid #5a4630; border-radius:10px; padding:10px; margin-top:8px; }
   button { font:inherit; background:var(--acento); color:#1c1712; border:0; border-radius:10px; padding:12px 16px; width:100%; font-weight:600; margin-top:10px; cursor:pointer; }
   button:disabled { opacity:.5; cursor:default; }
   button.sec { background:transparent; color:var(--acento); border:1px solid var(--acento); }
+  button.mini { width:auto; padding:4px 10px; margin:0; font-size:14px; }
   input[type=file] { width:100%; margin-top:10px; color:var(--suave); }
   img.vista { width:100%; border-radius:10px; margin-top:10px; }
   .msg { min-height:20px; margin-top:8px; font-size:14px; }
@@ -26,94 +28,125 @@
   .foto .info { padding:10px 12px; }
   .estrellas button { width:auto; display:inline-block; background:none; color:#5a4b3a; padding:2px 6px; margin:0; font-size:22px; }
   .estrellas button.on { color:var(--acento); }
-  .barra { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--suave); }
+  .barra { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--suave); gap:8px; }
+  .comentario { border-top:1px solid #3a2f25; padding-top:8px; margin-top:8px; font-size:14px; }
+  .comentario b { color:var(--acento); }
   .progreso { height:8px; background:#3a2f25; border-radius:6px; overflow:hidden; margin-top:10px; }
   .progreso div { height:100%; background:var(--acento); }
+  .fila { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Reto de fotos: 30 días</h1>
-  <p class="suave" id="cabecera"></p>
-  <div class="progreso"><div id="barra" style="width:0%"></div></div>
 
-  <section class="tarjeta" id="reto">
-    <p class="suave" id="diaTexto"></p>
-    <p class="propuesta" id="propuesta"></p>
-    <div id="zonaFoto"></div>
-    <div class="msg" id="msgReto"></div>
+  <section id="acceso" class="tarjeta" style="display:none">
+    <div class="fila">
+      <button class="mini sec" id="pestanaEntrar">Entrar</button>
+      <button class="mini sec" id="pestanaCrear">Crear cuenta</button>
+    </div>
+    <input type="text" id="usuario" placeholder="Usuario (letras y números)" maxlength="20" autocomplete="username">
+    <input type="password" id="clave" placeholder="Contraseña (mín. 4 caracteres)" autocomplete="current-password">
+    <button id="enviarAcceso">Entrar</button>
+    <div class="msg" id="msgAcceso"></div>
   </section>
 
-  <h2>Ranking</h2>
-  <p class="suave">Puntúa las fotos de los demás con estrellas. El ranking ordena por la media.</p>
-  <button class="sec" id="actualizar">Actualizar ranking</button>
-  <div class="msg" id="msgRanking"></div>
-  <div id="ranking"></div>
+  <div id="app" style="display:none">
+    <div class="fila">
+      <p class="suave" id="saludo" style="margin:0"></p>
+      <button class="mini sec" id="salir">Cerrar sesión</button>
+    </div>
+    <p class="suave" id="cabecera"></p>
+    <div class="progreso"><div id="barra" style="width:0%"></div></div>
+
+    <section class="tarjeta" id="reto">
+      <p class="suave" id="diaTexto"></p>
+      <p class="propuesta" id="propuesta"></p>
+      <div id="zonaFoto"></div>
+      <div class="msg" id="msgReto"></div>
+    </section>
+
+    <h2>Ranking</h2>
+    <p class="suave">Puntúa las fotos con estrellas y deja comentarios. El ranking ordena por la media.</p>
+    <button class="sec" id="actualizar">Actualizar ranking</button>
+    <div class="msg" id="msgRanking"></div>
+    <div id="ranking"></div>
+  </div>
 </main>
 
 <script>
-const PROPUESTAS = [
-  "Algo rojo", "Una sombra larga", "Tu desayuno", "Una puerta entreabierta", "Algo que te haga sonreír",
-  "Una ventana", "Algo redondo", "Un color que te guste", "Tus zapatos", "Algo que huela bien",
-  "Un árbol o una planta", "Algo antiguo", "Algo que se pueda leer", "Un reflejo", "El cielo desde abajo",
-  "Algo que empiece por la letra M", "Una escalera", "Tu mano sujetando algo", "Algo pequeño en un sitio grande",
-  "Un objeto azul", "Una sombra tuya", "Algo que estés comiendo o bebiendo", "Un animal o su huella",
-  "Algo tirado en el suelo", "Algo que flote", "Un caminito", "Algo que haga ruido", "Un banco o un asiento",
-  "La vista desde tu ventana", "Algo que te guste de tu casa", "Algo con textura", "Un par de cosas iguales",
-  "Algo dorado", "Algo que brille", "Un espejo", "Algo que hayas hecho con las manos", "Una nube"
-];
-const CLAVE = "reto30_fotos_v1";
-const DIAS = 30;
-const MS_DIA = 24 * 60 * 60 * 1000;
+const CLAVE = "reto30_sesion_v2";
+const USUARIO_RE = /^[A-Za-z0-9_ÁÉÍÓÚáéíóúÑñ]{2,20}$/;
+let sesion = JSON.parse(localStorage.getItem(CLAVE) || "null");
+let reto = null;
+let fotos = [];
+let modo = "entrar";
 
-let estado = JSON.parse(localStorage.getItem(CLAVE) || "{}");
-estado.inicio = estado.inicio || Date.now();
-estado.propuestas = estado.propuestas || {};
-estado.enviados = estado.enviados || {};
-estado.votados = estado.votados || {};
-guardar();
-
-function guardar() { localStorage.setItem(CLAVE, JSON.stringify(estado)); }
 function esc(t) { return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function guardarSesion(s) { sesion = s; localStorage.setItem(CLAVE, JSON.stringify(s)); }
 
-function diaActual() {
-  const inicio = new Date(estado.inicio); inicio.setHours(0,0,0,0);
-  const hoy = new Date(); hoy.setHours(0,0,0,0);
-  return Math.floor((hoy - inicio) / MS_DIA) + 1;
+async function api(ruta, datos) {
+  const opciones = datos
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) }
+    : {};
+  const r = await fetch(ruta, opciones);
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "Error");
+  return j;
 }
 
-function propuestaDelDia(dia) {
-  if (!estado.propuestas[dia]) {
-    const usadas = Object.values(estado.propuestas);
-    const libres = PROPUESTAS.filter(p => !usadas.includes(p));
-    const lista = libres.length ? libres : PROPUESTAS;
-    estado.propuestas[dia] = lista[Math.floor(Math.random() * lista.length)];
-    guardar();
+// ---- Acceso ----
+function pintarAcceso() {
+  document.getElementById("acceso").style.display = sesion ? "none" : "block";
+  document.getElementById("app").style.display = sesion ? "block" : "none";
+  document.getElementById("pestanaEntrar").style.opacity = modo === "entrar" ? 1 : .5;
+  document.getElementById("pestanaCrear").style.opacity = modo === "crear" ? 1 : .5;
+  document.getElementById("enviarAcceso").textContent = modo === "entrar" ? "Entrar" : "Crear cuenta";
+}
+
+document.getElementById("pestanaEntrar").onclick = () => { modo = "entrar"; pintarAcceso(); };
+document.getElementById("pestanaCrear").onclick = () => { modo = "crear"; pintarAcceso(); };
+document.getElementById("enviarAcceso").onclick = async () => {
+  const usuario = document.getElementById("usuario").value.trim();
+  const clave = document.getElementById("clave").value;
+  const msg = document.getElementById("msgAcceso");
+  if (!USUARIO_RE.test(usuario)) { msg.textContent = "El usuario debe tener de 2 a 20 letras o números."; msg.className = "msg bad"; return; }
+  if (clave.length < 4) { msg.textContent = "La contraseña debe tener al menos 4 caracteres."; msg.className = "msg bad"; return; }
+  msg.textContent = "Un momento…"; msg.className = "msg";
+  try {
+    const ruta = modo === "crear" ? "/api/registrar" : "/api/entrar";
+    const j = await api(ruta, { usuario: usuario, clave: clave });
+    guardarSesion({ usuario: j.usuario, token: j.token });
+    arrancar();
+  } catch (err) {
+    msg.textContent = err.message; msg.className = "msg bad";
   }
-  return estado.propuestas[dia];
-}
+};
+document.getElementById("salir").onclick = () => { localStorage.removeItem(CLAVE); sesion = null; pintarAcceso(); };
 
-function pintarCabecera(dia) {
-  const hechas = Object.keys(estado.enviados).length;
-  document.getElementById("cabecera").textContent = "Fotos enviadas: " + hechas + " de " + DIAS;
-  document.getElementById("barra").style.width = Math.min(100, (hechas / DIAS) * 100) + "%";
-}
-
-function pintarReto() {
-  const dia = diaActual();
-  pintarCabecera(dia);
+// ---- Reto ----
+async function cargarReto() {
+  reto = await api("/api/reto");
   const cont = document.getElementById("zonaFoto");
-  const diaTexto = document.getElementById("diaTexto");
-  if (dia > DIAS) {
-    diaTexto.textContent = "Reto terminado";
-    document.getElementById("propuesta").textContent = "¡Has completado los 30 días!";
-    cont.innerHTML = "";
-    return;
+  const dia = document.getElementById("diaTexto");
+  const prop = document.getElementById("propuesta");
+  document.getElementById("cabecera").textContent = "Reto de " + reto.total + " días";
+  if (reto.antes) {
+    dia.textContent = "El reto todavía no ha empezado";
+    prop.textContent = "Empieza el " + reto.inicio;
+    cont.innerHTML = ""; return;
   }
-  diaTexto.textContent = "Día " + dia + " de " + DIAS;
-  document.getElementById("propuesta").textContent = propuestaDelDia(dia);
-  if (estado.enviados[dia]) {
-    cont.innerHTML = '<p class="ok">Foto de hoy enviada. Vuelve mañana para la siguiente propuesta.</p>';
+  if (reto.terminado) {
+    dia.textContent = "Reto terminado";
+    prop.textContent = "¡Has llegado al final de los 30 días!";
+    cont.innerHTML = ""; return;
+  }
+  dia.textContent = "Día " + reto.dia + " de " + reto.total;
+  prop.textContent = reto.propuesta;
+  document.getElementById("barra").style.width = ((reto.dia - 1) / reto.total * 100) + "%";
+  const hecha = fotos.some(f => f.usuario === sesion.usuario && f.dia === reto.dia);
+  if (hecha) {
+    cont.innerHTML = '<p class="ok">Ya has enviado la foto de hoy. Vuelve mañana para la siguiente propuesta.</p>';
     return;
   }
   cont.innerHTML =
@@ -134,15 +167,10 @@ function pintarReto() {
     boton.disabled = true;
     mensaje("Enviando la foto… (la primera vez puede tardar)", "");
     try {
-      const r = await fetch("/api/foto", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dia: dia, propuesta: estado.propuestas[dia], foto: fotoLista })
-      });
-      const datos = await r.json();
-      if (!datos.ok) throw new Error(datos.error || "Error");
-      estado.enviados[dia] = true; guardar();
-      pintarReto();
+      await api("/api/foto", { token: sesion.token, foto: fotoLista });
       mensaje("Foto enviada.", "ok");
+      await cargarRanking();
+      await cargarReto();
     } catch (err) {
       boton.disabled = false;
       mensaje("No se pudo enviar: " + err.message, "bad");
@@ -171,17 +199,16 @@ function comprimir(archivo) {
   });
 }
 
+// ---- Ranking ----
 async function cargarRanking() {
   const msg = document.getElementById("msgRanking");
-  const cont = document.getElementById("ranking");
   msg.textContent = "Cargando…"; msg.className = "msg";
   try {
-    const r = await fetch("/api/ranking");
-    const datos = await r.json();
-    if (!datos.ok) throw new Error(datos.error || "Error");
-    msg.textContent = datos.fotos.length ? "" : "Todavía no hay fotos.";
-    cont.innerHTML = datos.fotos.map((f, i) => tarjetaFoto(f, i + 1)).join("");
-    cont.querySelectorAll("[data-voto]").forEach(b => b.onclick = () => votar(b.dataset.id, Number(b.dataset.voto)));
+    const j = await api("/api/ranking");
+    fotos = j.fotos;
+    msg.textContent = fotos.length ? "" : "Todavía no hay fotos.";
+    document.getElementById("ranking").innerHTML = fotos.map((f, i) => tarjetaFoto(f, i + 1)).join("");
+    enlazarFotos();
   } catch (err) {
     msg.textContent = "No se pudo cargar el ranking: " + err.message; msg.className = "msg bad";
   }
@@ -189,36 +216,61 @@ async function cargarRanking() {
 
 function tarjetaFoto(f, puesto) {
   const url = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(f.id) + "&sz=w800";
-  const miVoto = estado.votados[f.id] || 0;
+  const comentarios = (f.comentarios || []).map(c =>
+    '<div class="comentario"><b>' + esc(c.usuario) + "</b> " + esc(c.texto) + "</div>").join("");
+  const mio = (f.votosPorUsuario && f.votosPorUsuario[sesion.usuario]) || 0;
   let estrellas = "";
   for (let n = 1; n <= 5; n++) {
-    estrellas += '<button data-id="' + esc(f.id) + '" data-voto="' + n + '" class="' + (n <= miVoto ? "on" : "") + '"' + (miVoto ? " disabled" : "") + ">★</button>";
+    estrellas += '<button data-id="' + esc(f.id) + '" data-voto="' + n + '" class="' + (n <= mio ? "on" : "") + '">★</button>';
   }
-  return '<div class="foto"><img src="' + esc(url) + '" alt="Foto de ' + esc(f.propuesta) + '">' +
-    '<div class="info"><div class="barra"><span>#' + puesto + " · Día " + esc(f.dia) + " · " + esc(f.propuesta) + "</span>" +
+  return '<div class="foto"><img src="' + esc(url) + '" alt="Foto de ' + esc(f.usuario) + '">' +
+    '<div class="info"><div class="barra"><span>#' + puesto + " · " + esc(f.usuario) + " · Día " + esc(f.dia) + "</span>" +
     "<span>" + (f.votos ? f.media.toFixed(2) + " (" + f.votos + ")" : "Sin votos") + "</span></div>" +
-    '<div class="estrellas">' + estrellas + "</div></div></div>";
+    '<div class="suave">' + esc(f.propuesta) + "</div>" +
+    '<div class="estrellas">' + estrellas + "</div>" +
+    comentarios +
+    '<textarea rows="2" maxlength="300" placeholder="Escribe un comentario" style="width:100%;font:inherit;background:#1c1712;color:var(--texto);border:1px solid #5a4630;border-radius:10px;padding:8px;margin-top:8px"></textarea>' +
+    '<button class="mini" data-comentar="' + esc(f.id) + '">Comentar</button>' +
+    "</div></div>";
+}
+
+function enlazarFotos() {
+  document.querySelectorAll("[data-voto]").forEach(b => b.onclick = () => votar(b.dataset.id, Number(b.dataset.voto)));
+  document.querySelectorAll("[data-comentar]").forEach(b => b.onclick = () => {
+    const texto = b.previousElementSibling.value.trim();
+    comentar(b.dataset.comentar, texto);
+  });
 }
 
 async function votar(id, nota) {
   try {
-    const r = await fetch("/api/voto", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: id, nota: nota })
-    });
-    const datos = await r.json();
-    if (!datos.ok) throw new Error(datos.error || "Error");
-    estado.votados[id] = nota; guardar();
-    cargarRanking();
+    await api("/api/voto", { token: sesion.token, id: id, nota: nota });
+    await cargarRanking();
   } catch (err) {
-    document.getElementById("msgRanking").textContent = "No se pudo votar: " + err.message;
-    document.getElementById("msgRanking").className = "msg bad";
+    alert("No se pudo votar: " + err.message);
+  }
+}
+
+async function comentar(id, texto) {
+  if (!texto) return;
+  try {
+    await api("/api/comentario", { token: sesion.token, id: id, texto: texto });
+    await cargarRanking();
+  } catch (err) {
+    alert("No se pudo comentar: " + err.message);
   }
 }
 
 document.getElementById("actualizar").onclick = cargarRanking;
-pintarReto();
-cargarRanking();
+
+async function arrancar() {
+  pintarAcceso();
+  if (!sesion) return;
+  document.getElementById("saludo").textContent = "Hola, " + sesion.usuario;
+  await cargarRanking();
+  await cargarReto();
+}
+arrancar();
 </script>
 </body>
 </html>
