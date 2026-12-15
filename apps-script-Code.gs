@@ -68,38 +68,56 @@ function usuarioDeToken(datos, token) {
   return token && datos.sesiones[token] ? datos.sesiones[token] : null;
 }
 
+// Nombre sin mayúsculas ni tildes: "Ana", "ana" y "Ána" son el mismo usuario.
+function normalizar(nombre) {
+  return String(nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+// Devuelve la clave de la cuenta que tiene ese nombre (o null si no existe).
+function buscarClave(datos, nombre) {
+  const n = normalizar(nombre);
+  for (const k of Object.keys(datos.usuarios)) {
+    const cuenta = datos.usuarios[k];
+    if (normalizar(cuenta.nombre || k) === n) return k;
+  }
+  return null;
+}
+
 // ---- Cuentas ----
 function registrar(d) {
   const datos = leerDatos();
-  if (datos.usuarios[d.usuario]) {
-    return responder({ ok: false, error: "Ese usuario ya existe" });
+  if (buscarClave(datos, d.usuario)) {
+    return responder({ ok: false, error: "Ese nombre de usuario ya está cogido" });
   }
+  const clave = normalizar(d.usuario);
   const salt = Utilities.getUuid();
-  datos.usuarios[d.usuario] = { salt: salt, hash: hashClave(salt, d.clave), fotos: {} };
+  datos.usuarios[clave] = { nombre: d.usuario, salt: salt, hash: hashClave(salt, d.clave), fotos: {} };
   const token = Utilities.getUuid();
-  datos.sesiones[token] = d.usuario;
+  datos.sesiones[token] = clave;
   guardarDatos(datos);
   return responder({ ok: true, usuario: d.usuario, token: token });
 }
 
 function entrar(d) {
   const datos = leerDatos();
-  const cuenta = datos.usuarios[d.usuario];
+  const clave = buscarClave(datos, d.usuario);
+  const cuenta = clave ? datos.usuarios[clave] : null;
   if (!cuenta || hashClave(cuenta.salt, d.clave) !== cuenta.hash) {
     return responder({ ok: false, error: "Usuario o contraseña incorrectos" });
   }
   const token = Utilities.getUuid();
-  datos.sesiones[token] = d.usuario;
+  datos.sesiones[token] = clave;
   guardarDatos(datos);
-  return responder({ ok: true, usuario: d.usuario, token: token });
+  return responder({ ok: true, usuario: cuenta.nombre || d.usuario, token: token });
 }
 
 // ---- Fotos, votos y comentarios ----
 function subir(d) {
   const datos = leerDatos();
-  const usuario = usuarioDeToken(datos, d.sesion);
-  if (!usuario) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
-  const cuenta = datos.usuarios[usuario];
+  const clave = usuarioDeToken(datos, d.sesion);
+  if (!clave || !datos.usuarios[clave]) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
+  const cuenta = datos.usuarios[clave];
+  const usuario = cuenta.nombre || clave;
   if (cuenta.fotos[d.dia]) return responder({ ok: false, error: "Ya has enviado la foto de hoy" });
 
   const fecha = Utilities.formatDate(new Date(), "Europe/Madrid", "yyyy-MM-dd_HHmmss");
@@ -119,21 +137,21 @@ function subir(d) {
 
 function votar(d) {
   const datos = leerDatos();
-  const usuario = usuarioDeToken(datos, d.sesion);
-  if (!usuario) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
+  const clave = usuarioDeToken(datos, d.sesion);
+  if (!clave || !datos.usuarios[clave]) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
   datos.votos[d.id] = datos.votos[d.id] || {};
-  datos.votos[d.id][usuario] = Math.min(5, Math.max(1, Number(d.nota)));
+  datos.votos[d.id][clave] = Math.min(5, Math.max(1, Number(d.nota)));
   guardarDatos(datos);
   return responder({ ok: true });
 }
 
 function comentar(d) {
   const datos = leerDatos();
-  const usuario = usuarioDeToken(datos, d.sesion);
-  if (!usuario) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
+  const clave = usuarioDeToken(datos, d.sesion);
+  if (!clave || !datos.usuarios[clave]) return responder({ ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." });
   datos.comentarios[d.id] = datos.comentarios[d.id] || [];
   datos.comentarios[d.id].push({
-    usuario: usuario,
+    usuario: datos.usuarios[clave].nombre || clave,
     texto: String(d.texto).slice(0, 300),
     fecha: new Date().getTime(),
   });
