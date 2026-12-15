@@ -108,6 +108,24 @@
   .comentario b { color: var(--rosa); }
   .cabecera-ranking { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
   .fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .salir {
+    width: auto; margin: 0; padding: 12px 22px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    border: 2px solid var(--rojo); background: transparent; color: var(--rojo); border-radius: 999px;
+  }
+  .accion {
+    width: auto; margin: 0; padding: 14px 26px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+    border: 0; background: var(--blanco); color: #0d0a10; border-radius: 999px;
+  }
+  .menu-inferior {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; padding: 14px 18px 22px;
+    background: rgba(13,10,16,.96); border-top: 1px solid #2a2232; z-index: 10;
+  }
+  .menu-inferior button {
+    flex: 1; font: inherit; font-size: 17px; font-weight: 700; padding: 16px 10px; cursor: pointer;
+    border-radius: 999px; border: 2px solid #3a2f42; background: var(--tarjeta); color: var(--blanco);
+  }
+  .menu-inferior button.activa { background: var(--rojo); border-color: var(--rojo); }
+  body { padding-bottom: 120px; }
   .progreso { height: 3px; background: #2a2232; border-radius: 3px; margin-top: 18px; overflow: hidden; }
   .progreso div { height: 100%; background: var(--rojo); }
 </style>
@@ -116,10 +134,7 @@
 <main>
   <div class="barra-top">
     <span class="logo">RF</span>
-    <nav class="menu" id="menuNav" style="display:none">
-      <button id="irReto" class="activa">Foto de hoy</button>
-      <button id="irRanking">Ranking</button>
-    </nav>
+    <button class="salir" id="salir" style="display:none">Salir</button>
   </div>
   <div class="hero">
     <h1>Reto<br><span>30 días</span></h1>
@@ -139,10 +154,7 @@
   </section>
 
   <div id="app" style="display:none">
-    <div class="fila">
-      <p class="suave" id="saludo" style="margin:0"></p>
-      <button class="pequeno" id="salir">Salir</button>
-    </div>
+    <p class="suave" id="saludo" style="margin:0 0 6px"></p>
 
     <section id="vistaReto">
       <div class="panel">
@@ -158,7 +170,7 @@
     <section id="vistaRanking" style="display:none">
       <div class="cabecera-ranking">
         <h2>Ranking</h2>
-        <button class="pequeno" id="actualizar">Actualizar</button>
+        <button class="accion" id="actualizar">Actualizar</button>
       </div>
       <p class="suave">Puntúa con estrellas y deja tus comentarios. Ordenado por la media.</p>
       <div class="msg" id="msgRanking"></div>
@@ -166,6 +178,10 @@
     </section>
   </div>
 </main>
+<nav class="menu-inferior" id="menuNav" style="display:none">
+  <button id="irReto" class="activa">Foto de hoy</button>
+  <button id="irRanking">Ranking</button>
+</nav>
 
 <script>
 const CLAVE = "reto30_sesion_v2";
@@ -194,6 +210,7 @@ function pintarAcceso() {
   document.getElementById("acceso").style.display = sesion ? "none" : "block";
   document.getElementById("app").style.display = sesion ? "block" : "none";
   document.getElementById("menuNav").style.display = sesion ? "flex" : "none";
+  document.getElementById("salir").style.display = sesion ? "inline-block" : "none";
   document.getElementById("pestanaEntrar").style.opacity = modo === "entrar" ? 1 : .5;
   document.getElementById("pestanaCrear").style.opacity = modo === "crear" ? 1 : .5;
   document.getElementById("enviarAcceso").textContent = modo === "entrar" ? "Entrar" : "Crear cuenta";
